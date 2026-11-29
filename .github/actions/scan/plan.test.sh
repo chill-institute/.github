@@ -130,6 +130,7 @@ boundary="$work/boundary-checkout"
 git clone -q --no-tags "file://$wide" "$boundary"
 git -C "$boundary" switch -q --detach origin/feature
 git -C "$boundary" rev-parse origin/side~1 >"$boundary/.git/shallow"
+touch -d @1000000000 "$boundary/.git/shallow"
 : >"$work/output"
 if (
   cd "$boundary"
