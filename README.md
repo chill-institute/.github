@@ -24,6 +24,7 @@ mise install
 mise run verify
 ```
 
-The [verify task](./mise.toml) installs locked dependencies and validates the
-preset and workflows. The validator does not resolve preset names or every
+The [verify task](./mise.toml) installs locked dependencies, validates the
+preset and workflows, and runs the scan planner against scripted pull request
+histories. The validator does not resolve preset names or every
 allowed value, so a misspelled preset can still pass.

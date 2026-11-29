@@ -141,19 +141,34 @@
       "automerge": false
     },
     {
-      "description": "Resolve the Vite+ toolchain through the vite-plus releases that bundle it",
+      "description": "Resolve the Vite+ components through the vite-plus releases that pin them; vite-plus itself stays on npm for deprecation and vulnerability alerts",
       "matchDatasources": [
         "npm"
       ],
       "matchPackageNames": [
-        "vite-plus",
         "@voidzero-dev/vite-plus-core",
         "vitest",
-        "@vitest/**",
+        "@vitest/browser",
+        "@vitest/browser-playwright",
+        "@vitest/browser-preview",
+        "@vitest/browser-webdriverio",
+        "@vitest/coverage-istanbul",
+        "@vitest/coverage-v8",
+        "@vitest/expect",
+        "@vitest/mocker",
+        "@vitest/pretty-format",
+        "@vitest/runner",
+        "@vitest/snapshot",
+        "@vitest/spy",
+        "@vitest/ui",
+        "@vitest/utils",
         "oxlint",
         "@oxlint/plugins"
       ],
-      "overrideDatasource": "custom.vite-plus-toolchain"
+      "overrideDatasource": "custom.vite-plus-toolchain",
+      "registryUrls": [
+        "https://registry.npmjs.org/vite-plus"
+      ]
     },
     {
       "description": "vite-plus refuses components other than the ones it bundles, so the toolchain and its unbundled lint companion land in one change",
@@ -161,7 +176,20 @@
         "vite-plus",
         "@voidzero-dev/vite-plus-core",
         "vitest",
-        "@vitest/**",
+        "@vitest/browser",
+        "@vitest/browser-playwright",
+        "@vitest/browser-preview",
+        "@vitest/browser-webdriverio",
+        "@vitest/coverage-istanbul",
+        "@vitest/coverage-v8",
+        "@vitest/expect",
+        "@vitest/mocker",
+        "@vitest/pretty-format",
+        "@vitest/runner",
+        "@vitest/snapshot",
+        "@vitest/spy",
+        "@vitest/ui",
+        "@vitest/utils",
         "oxlint",
         "@oxlint/plugins",
         "oxlint-tsgolint"
@@ -201,10 +229,10 @@
   ],
   "customDatasources": {
     "vite-plus-toolchain": {
-      "description": "Each vite-plus release bundles exact core, vitest, and oxlint versions under their own numbering; read each component's versions, dated by the first vite-plus release that bundled them, from the vite-plus manifest",
+      "description": "Each stable vite-plus release pins exact core, vitest, oxlint, and @oxlint/plugins versions under their own numbering; read each component's versions from the vite-plus manifest, dated by the first stable vite-plus release that bundled them and deprecated only when every such release is",
       "defaultRegistryUrlTemplate": "https://registry.npmjs.org/vite-plus",
       "transformTemplates": [
-        "( $name := '{{{packageName}}}'; $component := function($manifest, $version) { $name = 'vite-plus' ? $version : $name = '@voidzero-dev/vite-plus-core' ? $substringAfter($manifest.dependencies.vite, 'npm:@voidzero-dev/vite-plus-core@') : $name in ['oxlint', '@oxlint/plugins'] ? $replace($manifest.dependencies.oxlint, /^=/, '') : $manifest.dependencies.vitest }; $bundled := $each(versions, function($manifest, $version) { {'version': $component($manifest, $version), 'releaseTimestamp': $lookup($$.time, $version)} })[$exists($match(version, /^\\d+\\.\\d+\\.\\d+$/)) and $exists(releaseTimestamp)]; $firstBundled := $merge($reverse($sort($bundled, function($left, $right) { $left.releaseTimestamp > $right.releaseTimestamp })).{version: releaseTimestamp}); {'releases': $each($firstBundled, function($timestamp, $version) { {'version': $version, 'releaseTimestamp': $timestamp} }),  'tags': {'latest': $component($lookup(versions, $$.'dist-tags'.latest), $$.'dist-tags'.latest)}} )"
+        "( $name := '{{{packageName}}}'; $stable := /^\\d+\\.\\d+\\.\\d+$/; $component := function($manifest) { $name = '@voidzero-dev/vite-plus-core' ? ($exists($manifest.dependencies.vite) ? $substringAfter($manifest.dependencies.vite, 'npm:@voidzero-dev/vite-plus-core@') : $manifest.dependencies.'@voidzero-dev/vite-plus-core') : $name = 'oxlint' ? $replace($manifest.dependencies.oxlint, /^=/, '') : $name = '@oxlint/plugins' ? $replace($manifest.dependencies.'@oxlint/plugins', /^=/, '') : $manifest.dependencies.vitest }; $bundled := $each(versions, function($manifest, $parent) { {'parent': $parent, 'version': $component($manifest), 'releaseTimestamp': $lookup($$.time, $parent), 'isDeprecated': $manifest.deprecated ? true : false} })[$exists($match(parent, $stable)) and $exists($match(version, $stable)) and $exists(releaseTimestamp)]; $byVersion := $bundled{version: [$]}; $latest := $component($lookup(versions, $$.'dist-tags'.latest)); {'sourceUrl': $name = '@voidzero-dev/vite-plus-core' ? 'https://github.com/voidzero-dev/vite-plus' : $name in ['oxlint', '@oxlint/plugins'] ? 'https://github.com/oxc-project/oxc' : 'https://github.com/vitest-dev/vitest', 'releases': [$each($byVersion, function($parents, $version) { ( $current := $parents[$not(isDeprecated)]; $eligible := $count($current) > 0 ? $current : $parents; {'version': $version, 'releaseTimestamp': $sort($eligible.releaseTimestamp)[0], 'isDeprecated': $count($current) = 0} ) })], 'tags': $exists($latest) ? {'latest': $latest} : {}} )"
       ]
     }
   }

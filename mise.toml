@@ -17,10 +17,15 @@ actionlint
 zizmor .github/workflows .github/actions
 '''
 
+[tasks."scan:test"]
+description = "Check the scan planner against scripted pull request histories"
+run = ".github/actions/scan/plan.test.sh"
+
 [tasks.verify]
-description = "Install locked dependencies, validate Renovate config, and audit workflows"
+description = "Install locked dependencies, validate Renovate config, audit workflows, and test the scan planner"
 run = [
   "pnpm install --frozen-lockfile",
   "mise run validate",
-  "mise run actions"
+  "mise run actions",
+  "mise run scan:test"
 ]
