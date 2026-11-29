@@ -129,6 +129,7 @@ git -C "$wide" tag cut side~2
 
 boundary="$work/boundary-checkout"
 git init -q "$boundary"
+git -C "$boundary" config maintenance.auto false
 git -C "$boundary" remote add origin "file://$wide"
 git -C "$boundary" fetch -q --no-tags --shallow-exclude=cut origin feature
 git -C "$boundary" switch -q --detach FETCH_HEAD
