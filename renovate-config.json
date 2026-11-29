@@ -139,6 +139,25 @@
       ],
       "dependencyDashboardApproval": true,
       "automerge": false
+    },
+    {
+      "description": "Resolve vite-plus-core through the vite-plus release that bundles it",
+      "matchDatasources": [
+        "npm"
+      ],
+      "matchPackageNames": [
+        "@voidzero-dev/vite-plus-core"
+      ],
+      "overrideDatasource": "custom.vite-plus-core"
+    },
+    {
+      "description": "vite-plus refuses any vite-plus-core other than the one it bundles, so both land in one change",
+      "matchPackageNames": [
+        "vite-plus",
+        "@voidzero-dev/vite-plus-core"
+      ],
+      "groupName": "Vite+",
+      "separateMajorMinor": false
     }
   ],
   "customManagers": [
@@ -169,5 +188,14 @@
   ],
   "postUpdateOptions": [
     "gomodTidy"
-  ]
+  ],
+  "customDatasources": {
+    "vite-plus-core": {
+      "description": "Each vite-plus release bundles one vite-plus-core release, whose version numbering differs; read the pairing from the vite-plus manifest",
+      "defaultRegistryUrlTemplate": "https://registry.npmjs.org/vite-plus",
+      "transformTemplates": [
+        "{'releases': [$each(versions, function($m, $v) { {'version': $substringAfter($m.dependencies.vite, 'npm:@voidzero-dev/vite-plus-core@'), 'releaseTimestamp': $lookup($$.time, $v)} })[$exists($match(version, /^\\d+\\.\\d+\\.\\d+$/))]], 'tags': {'latest': $substringAfter($lookup(versions, $$.'dist-tags'.latest).dependencies.vite, 'npm:@voidzero-dev/vite-plus-core@')}}"
+      ]
+    }
+  }
 }
