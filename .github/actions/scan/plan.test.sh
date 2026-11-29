@@ -128,8 +128,10 @@ git -C "$wide" config uploadpack.allowAnySHA1InWant true
 git -C "$wide" tag cut side~2
 
 boundary="$work/boundary-checkout"
-git clone -q --no-tags --single-branch --branch feature --shallow-exclude=cut \
-  "file://$wide" "$boundary"
+git init -q "$boundary"
+git -C "$boundary" remote add origin "file://$wide"
+git -C "$boundary" fetch -q --no-tags --shallow-exclude=cut origin feature
+git -C "$boundary" switch -q --detach FETCH_HEAD
 : >"$work/output"
 if (
   cd "$boundary"
