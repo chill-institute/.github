@@ -107,7 +107,7 @@ git init -q -b main "$wide"
   printf '%s\n' "commit refs/heads/main" "mark :1" \
     "committer scan <scan@example.invalid> 900000000 +0000" "data 4" "base"
   printf '%s\n' "commit refs/heads/side" "mark :2" \
-    "committer scan <scan@example.invalid> 2000000001 +0000" "data 4" "side" "from :1" \
+    "committer scan <scan@example.invalid> 2000000001 +0000" "data 4" "side" \
     "M 644 inline side.txt" "data 18" "early-side-marker"
   printf '%s\n' "commit refs/heads/side" "mark :3" \
     "committer scan <scan@example.invalid> 2000000003 +0000" "data 4" "side" "D side.txt"
@@ -125,17 +125,16 @@ git init -q -b main "$wide"
     "committer scan <scan@example.invalid> 2000000100 +0000" "data 5" "merge" "merge :5"
 } | git -C "$wide" fast-import --quiet
 git -C "$wide" config uploadpack.allowAnySHA1InWant true
+git -C "$wide" tag cut side~2
 
 boundary="$work/boundary-checkout"
-git clone -q --no-tags "file://$wide" "$boundary"
-git -C "$boundary" switch -q --detach origin/feature
-git -C "$boundary" rev-parse origin/side~1 >"$boundary/.git/shallow"
-touch -d @1000000000 "$boundary/.git/shallow"
+git clone -q --no-tags --single-branch --branch feature --shallow-exclude=cut \
+  "file://$wide" "$boundary"
 : >"$work/output"
 if (
   cd "$boundary"
   GITHUB_OUTPUT="$work/output" EVENT=pull_request BEFORE="" \
-    PR_BASE="$(git rev-parse origin/main)" PR_HEAD="$(git rev-parse origin/feature)" \
+    PR_BASE="$(git -C "$wide" rev-parse main)" PR_HEAD="$(git -C "$wide" rev-parse feature)" \
     PRIVATE=true GITLEAKS=auto TOKEN=unused RUNNER_OS=Linux "$plan"
 ) >"$work/plan.log" 2>&1; then
   read -ra log_opts <<<"$(sed -n 's/^log-opts=//p' "$work/output")"
