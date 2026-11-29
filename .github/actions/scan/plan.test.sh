@@ -64,7 +64,19 @@ git -C "$shallow" fetch -q --no-tags --depth=1 origin refs/pull/1/merge
 git -C "$shallow" switch -q --detach FETCH_HEAD
 
 if plan_in "$shallow" "$head"; then
+  if grep -qx gitleaks=true "$work/output"; then
+    pass "enables Gitleaks on a private repository"
+  else
+    fail "did not enable Gitleaks on a private repository"
+  fi
   read -ra log_opts <<<"$(sed -n 's/^log-opts=//p' "$work/output")"
+  selected="$(git -C "$shallow" log --format=%H "${log_opts[@]}" --no-patch | sort)"
+  expected="$(git -C "$origin" rev-list "$base..$head" | sort)"
+  if [ "$selected" = "$expected" ]; then
+    pass "selects exactly the pull request commits"
+  else
+    fail "selected commits other than the pull request commits"
+  fi
   scanned="$(git -C "$shallow" log -p -U0 "${log_opts[@]}")"
   if grep -q gap-marker <<<"$scanned"; then
     pass "scans commits beyond the first fetch depth of a branch that merged main"
@@ -87,6 +99,53 @@ if plan_in "$checkout" "$missing"; then
   fail "passed a pull request whose head cannot be fetched: $(sed -n 's/^log-opts=//p' "$work/output")"
 else
   pass "fails a pull request whose head cannot be fetched"
+fi
+
+wide="$work/wide"
+git init -q -b main "$wide"
+{
+  printf '%s\n' "commit refs/heads/main" "mark :1" \
+    "committer scan <scan@example.invalid> 900000000 +0000" "data 4" "base"
+  printf '%s\n' "commit refs/heads/side" "mark :2" \
+    "committer scan <scan@example.invalid> 2000000001 +0000" "data 4" "side" "from :1" \
+    "M 644 inline side.txt" "data 18" "early-side-marker"
+  printf '%s\n' "commit refs/heads/side" "mark :3" \
+    "committer scan <scan@example.invalid> 2000000003 +0000" "data 4" "side" "D side.txt"
+  for i in 4 5; do
+    printf '%s\n' "commit refs/heads/side" "mark :$i" \
+      "committer scan <scan@example.invalid> $((2000000000 + i)) +0000" "data 4" "side"
+  done
+  printf '%s\n' "commit refs/heads/feature" \
+    "committer scan <scan@example.invalid> 1000000000 +0000" "data 4" "wide" "from :1"
+  for i in $(seq 20000); do
+    printf '%s\n' "commit refs/heads/feature" \
+      "committer scan <scan@example.invalid> $((1000000000 + i)) +0000" "data 4" "wide"
+  done
+  printf '%s\n' "commit refs/heads/feature" \
+    "committer scan <scan@example.invalid> 2000000100 +0000" "data 5" "merge" "merge :5"
+} | git -C "$wide" fast-import --quiet
+git -C "$wide" config uploadpack.allowAnySHA1InWant true
+
+boundary="$work/boundary-checkout"
+git clone -q --no-tags "file://$wide" "$boundary"
+git -C "$boundary" switch -q --detach origin/feature
+git -C "$boundary" rev-parse origin/side~1 >"$boundary/.git/shallow"
+: >"$work/output"
+if (
+  cd "$boundary"
+  GITHUB_OUTPUT="$work/output" EVENT=pull_request BEFORE="" \
+    PR_BASE="$(git rev-parse origin/main)" PR_HEAD="$(git rev-parse origin/feature)" \
+    PRIVATE=true GITLEAKS=auto TOKEN=unused RUNNER_OS=Linux "$plan"
+) >"$work/plan.log" 2>&1; then
+  read -ra log_opts <<<"$(sed -n 's/^log-opts=//p' "$work/output")"
+  scanned="$(git -C "$boundary" log -p -U0 "${log_opts[@]}")"
+  if grep -q early-side-marker <<<"$scanned"; then
+    pass "deepens past a shallow boundary listed early in a long range"
+  else
+    fail "missed commits behind a shallow boundary listed early in a long range"
+  fi
+else
+  fail "planner failed on a range with a shallow boundary: $(cat "$work/plan.log")"
 fi
 
 exit $((failures > 0))
