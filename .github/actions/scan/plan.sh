@@ -79,9 +79,16 @@ connected() {
 }
 
 truncated() {
-  local boundary
+  local boundary commits cut cuts
   boundary="$(git rev-parse --git-path shallow)"
-  [ -s "$boundary" ] && git rev-list "$from..$to" | grep -qxFf "$boundary"
+  [ -s "$boundary" ] || return 1
+  commits="$(git rev-list "$from..$to")" || return 0
+  mapfile -t cuts <"$boundary" || return 0
+  commits=$'\n'"$commits"$'\n'
+  for cut in "${cuts[@]}"; do
+    case "$commits" in *$'\n'"$cut"$'\n'*) return 0 ;; esac
+  done
+  return 1
 }
 
 complete() { connected && ! truncated; }
