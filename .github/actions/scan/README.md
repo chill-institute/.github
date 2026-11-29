@@ -1,6 +1,6 @@
 # Scan
 
-The push-time secret and workflow scan for chill-institute repositories. Each
+The secret and workflow scan for chill-institute repositories. Each
 repository adds it as the last step of its existing `verify` job, after a
 checkout with `persist-credentials: false`:
 
