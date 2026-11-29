@@ -61,6 +61,11 @@ case "$EVENT" in
           git_auth fetch --quiet --no-tags origin "${tips[@]}" || true
         fi
       fi
+      if ! present "$to"; then
+        echo "scan: cannot fetch pull request head $to" >&2
+        exit 1
+      fi
+      head="$to"
     fi
     ;;
 esac
@@ -73,10 +78,18 @@ connected() {
   fi
 }
 
+truncated() {
+  local boundary
+  boundary="$(git rev-parse --git-path shallow)"
+  [ -s "$boundary" ] && git rev-list "$from..$to" | grep -qxFf "$boundary"
+}
+
+complete() { connected && ! truncated; }
+
 range=""
 if [ -n "$from" ]; then
   for _ in 1 2 3 4 5; do
-    if connected; then
+    if complete; then
       range="$from..$to"
       break
     fi
@@ -86,8 +99,8 @@ if [ -n "$from" ]; then
 fi
 
 if [ -z "$range" ] && shallow; then
-  git_auth fetch --quiet --no-tags --unshallow origin "$head"
-  if [ -n "$from" ] && connected; then
+  git_auth fetch --quiet --no-tags --unshallow origin "$head" "${tips[@]}"
+  if [ -n "$from" ] && complete; then
     range="$from..$to"
   fi
 fi
@@ -100,13 +113,13 @@ fi
 
 if [ -z "$range" ]; then
   echo "scan: full history"
-  out log-opts "$head"
+  out log-opts "--diff-merges=first-parent $head"
   out workflows true
   exit 0
 fi
 
 echo "scan: $range"
-out log-opts "$range"
+out log-opts "--diff-merges=first-parent $range"
 changed="$(git diff --name-only --no-renames "$from...$to")"
 if grep -Eq '^\.github/|(^|/)action\.ya?ml$|(^|/)\.?zizmor\.ya?ml$|(^|/)\.shellcheckrc$' <<<"$changed"; then
   out workflows true
