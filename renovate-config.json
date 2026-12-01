@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "chill.institute shared Renovate policy: weekly, one-day release age, rebase only on conflict, patch and minor grouped per manager, majors separate, digest pinning, non-major automerge after every check passes.",
+  "description": "chill.institute shared Renovate policy: daily, one-day release age, rebase only on conflict, patch and minor grouped per manager, majors separate, digest pinning, non-major automerge after every check passes.",
   "extends": [
     "config:recommended",
     "docker:pinDigests",
@@ -9,7 +9,7 @@
   ],
   "timezone": "UTC",
   "schedule": [
-    "* 0-5 * * 1"
+    "* 0-5 * * *"
   ],
   "minimumReleaseAge": "1 day",
   "minimumReleaseAgeBehaviour": "timestamp-optional",
