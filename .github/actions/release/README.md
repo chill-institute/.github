@@ -33,12 +33,18 @@ inside the caller's workflow and job.
 Inputs and outputs: [action.yml](./action.yml). `deps-patch: "true"` makes
 `deps` commits cut a patch release. A dry run never publishes:
 `new_release_published` is `false`, and `new_release_version` and
-`new_release_git_tag` hold the planned release. Check mode rejects semantic-release config
-outside `.releaserc.json`, a config that declares the analyzer, the notes
-generator, another plugin, or other keys. It also rejects
-`@semantic-release/github` discussions, and its comments, labels, or failure
-issues unless `permission-issues` and `permission-pull-requests` are `write`;
-pass the same permission inputs in both modes.
+`new_release_git_tag` hold the planned release. A run outside a known CI
+without `--no-ci` is a dry run too.
+
+Both modes reject semantic-release config outside `.releaserc.json`, including
+search places added by a cosmiconfig meta config. Check mode rejects a config
+that declares the analyzer, the notes generator, another plugin, or other keys.
+semantic-release then validates the caller's branches and plugins, and each
+`@semantic-release/github` entry's options. Every `@semantic-release/github`
+entry is rejected if it uses discussions, if its comments or released labels
+are on without `permission-issues` and `permission-pull-requests` set to
+`write`, or if its failure issues are on without `permission-issues` set to
+`write`. Pass the same permission inputs in both modes.
 
 The action puts its Node.js version ([action.yml](./action.yml)) on `PATH`
 for the rest of the job.

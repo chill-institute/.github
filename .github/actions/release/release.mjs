@@ -1,4 +1,8 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { relative, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
+import { cosmiconfig } from "cosmiconfig";
+import envCi from "env-ci";
 import semanticRelease from "semantic-release";
 import { compose, parseFlag, pluginName, releaseOutputs } from "./policy.mjs";
 import { smoke } from "./smoke.mjs";
@@ -31,6 +35,16 @@ if (otherSources.length > 0) {
 
 const depsPatch = parseFlag("DEPS_PATCH", process.env.DEPS_PATCH);
 const config = JSON.parse(readFileSync(".releaserc.json", "utf8"));
+const discovered = await cosmiconfig("release").search(process.cwd());
+if (
+  !discovered ||
+  discovered.filepath !== resolve(".releaserc.json") ||
+  !isDeepStrictEqual(discovered.config, config)
+) {
+  throw new Error(
+    `semantic-release would load ${discovered ? relative(process.cwd(), discovered.filepath) : "no config"}; keep its config in .releaserc.json only`,
+  );
+}
 const options = compose(config, {
   depsPatch,
   permissions: {
@@ -48,7 +62,10 @@ if (args.has("--check")) {
     `release config ok (deps-patch ${depsPatch}): ${tags.join(", ")}`,
   );
 } else {
-  if (args.has("--dry-run")) options.dryRun = true;
+  const { isCi } = envCi({ env: process.env, cwd: process.cwd() });
+  if (args.has("--dry-run") || (!isCi && !args.has("--no-ci"))) {
+    options.dryRun = true;
+  }
   if (args.has("--no-ci")) options.ci = false;
 
   const result = await semanticRelease(options);
