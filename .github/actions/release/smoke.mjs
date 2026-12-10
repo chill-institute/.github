@@ -95,6 +95,7 @@ export async function smoke({ options, depsPatch }) {
 
     commit("chore: smoke base", "feat: smoke feature", "fix: smoke fix");
     await validate({ options, env, cwd: work, git, branch });
+    await validateGithub({ options, env });
     const first = await plan();
     expectRelease(first, "1.0.0", "smoke feature");
     tag(first);
@@ -152,9 +153,7 @@ function rejection(error) {
 }
 
 async function validate({ options, env, cwd, git, branch }) {
-  for (const name of branchNames(options.branches)) {
-    if (name !== branch) git("push", "--quiet", "origin", `HEAD:refs/heads/${name}`);
-  }
+  if (!branchNames(options.branches).includes(branch)) return;
   git("checkout", "--quiet", "-b", checkBranch);
   try {
     const result = await semanticRelease(
@@ -169,6 +168,9 @@ async function validate({ options, env, cwd, git, branch }) {
   } finally {
     git("checkout", "--quiet", branch);
   }
+}
+
+async function validateGithub({ options, env }) {
   for (const plugin of options.plugins) {
     if (pluginName(plugin) !== "@semantic-release/github") continue;
     const config = { ...((Array.isArray(plugin) && plugin[1]) || {}) };

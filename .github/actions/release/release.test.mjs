@@ -147,6 +147,17 @@ describe("release mode", () => {
     }
   });
 
+  test("a meta config file without a cosmiconfig key is allowed", () => {
+    const scratchRepo = repo({
+      ".releaserc.json": { branches: ["main"], plugins: [] },
+      ".config/config.yaml": "theme: dark\n",
+      "package.json": { name: "scratch", private: true },
+    });
+    const result = release(scratchRepo, ["--dry-run", "--no-ci"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(result.outputs.new_release_git_tag, "v1.0.0");
+  });
+
   test("a cosmiconfig $import in .releaserc.json is rejected", () => {
     const scratchRepo = repo({
       ".releaserc.json": { $import: "extra.json", branches: ["main"], plugins: [] },
@@ -178,14 +189,21 @@ describe("check mode", () => {
     assert.match(result.stderr, /ERELEASEBRANCHES/);
   });
 
-  test("lets semantic-release validate every named branch", () => {
-    for (const [branches, code] of [
-      [["main", { name: "beta", prerelease: "beta channel" }], /EPRERELEASEBRANCH/],
-      [["main", "next", "next-major", "later"], /ERELEASEBRANCHES/],
+  test("accepts branches the caller's remote may not have yet", () => {
+    for (const branches of [
+      [
+        "+([0-9])?(.{+([0-9]),x}).x",
+        "master",
+        "main",
+        "next",
+        "next-major",
+        { name: "beta", prerelease: true },
+        { name: "alpha", prerelease: true },
+      ],
+      ["release-*"],
     ]) {
       const result = check({ branches, plugins: [] });
-      assert.notEqual(result.status, 0, result.stdout);
-      assert.match(result.stderr, code);
+      assert.equal(result.status, 0, result.stderr);
     }
   });
 

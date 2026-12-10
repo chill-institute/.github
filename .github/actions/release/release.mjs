@@ -1,9 +1,13 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
-import { relative, resolve } from "node:path";
+import { extname, relative, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import semanticRelease from "semantic-release";
 import { compose, parseFlag, pluginName, releaseOutputs } from "./policy.mjs";
-import { cosmiconfig, envCi } from "./semantic-release-deps.mjs";
+import {
+  cosmiconfig,
+  defaultLoaders,
+  envCi,
+} from "./semantic-release-deps.mjs";
 import { smoke } from "./smoke.mjs";
 
 const flags = ["--check", "--dry-run", "--no-ci"];
@@ -31,13 +35,17 @@ if (otherSources.length > 0) {
     `Move semantic-release config from ${otherSources.join(", ")} into .releaserc.json`,
   );
 }
+const scripts = [".js", ".ts", ".cjs", ".mjs"];
 const metaSources = [
+  "package.json",
   "package.yaml",
   ...extensions.slice(1).map((extension) => `.config/config${extension}`),
-].filter((file) => existsSync(file));
-if (Object.hasOwn(packageJson, "cosmiconfig")) {
-  metaSources.push("package.json cosmiconfig");
-}
+].filter((file) => {
+  if (!existsSync(file)) return false;
+  if (scripts.includes(extname(file))) return true;
+  const meta = defaultLoaders[extname(file)](file, readFileSync(file, "utf8"));
+  return meta !== null && typeof meta === "object" && Object.hasOwn(meta, "cosmiconfig");
+});
 if (metaSources.length > 0) {
   throw new Error(
     `Remove the cosmiconfig meta config in ${metaSources.join(", ")}; semantic-release config belongs in .releaserc.json only`,
