@@ -19,6 +19,8 @@ export async function smoke({ options, depsPatch }) {
   for (const key of Object.keys(process.env)) {
     if (key.startsWith("GIT_")) delete process.env[key];
   }
+  process.env.GIT_CONFIG_GLOBAL = "/dev/null";
+  process.env.GIT_CONFIG_NOSYSTEM = "1";
   const env = Object.fromEntries(
     Object.entries(process.env).filter(
       ([key]) => !["GITHUB_ACTIONS", "GITHUB_TOKEN", "GH_TOKEN"].includes(key),
@@ -146,6 +148,23 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   guardRejects(
     { plugins: ["@semantic-release/github"] },
     /need permission-issues and permission-pull-requests/,
+  );
+  guardRejects(
+    { plugins: [["@semantic-release/github", { discussionCategoryName: "Releases" }]] },
+    /discussions permission/,
+  );
+  assert.doesNotThrow(() =>
+    compose(
+      {
+        plugins: [
+          [
+            "@semantic-release/github",
+            { successCommentCondition: false, failTitle: false },
+          ],
+        ],
+      },
+      { depsPatch: false },
+    ),
   );
   assert.doesNotThrow(() =>
     compose(

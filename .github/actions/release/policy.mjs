@@ -8,7 +8,6 @@ export const publishPlugins = [
 
 const configKeys = ["branches", "tagFormat", "plugins"];
 const githubPlugin = "@semantic-release/github";
-const githubWrites = ["successComment", "failComment", "releasedLabels"];
 const preset = "conventionalcommits";
 
 export const pluginName = (plugin) =>
@@ -111,13 +110,26 @@ export function compose(config, { depsPatch, permissions = {} }) {
   const github = plugins.find((plugin) => pluginName(plugin) === githubPlugin);
   if (github) {
     const options = (Array.isArray(github) && github[1]) || {};
-    const writes = githubWrites.filter((key) => options[key] !== false);
+    if (options.discussionCategoryName) {
+      throw new Error(
+        `${githubPlugin} discussionCategoryName needs a discussions permission the release token lacks`,
+      );
+    }
+    const off = (...keys) => keys.some((key) => options[key] === false);
+    const writes = [
+      ...(off("successComment", "successCommentCondition")
+        ? []
+        : ["success comments and released labels"]),
+      ...(off("failComment", "failCommentCondition", "failTitle")
+        ? []
+        : ["failure issues"]),
+    ];
     if (
       writes.length > 0 &&
       (permissions.issues !== "write" || permissions.pullRequests !== "write")
     ) {
       throw new Error(
-        `${githubPlugin} ${writes.join(", ")} need permission-issues and permission-pull-requests set to write, or set them to false`,
+        `${githubPlugin} ${writes.join(" and ")} need permission-issues and permission-pull-requests set to write; turn them off or set both inputs`,
       );
     }
   }

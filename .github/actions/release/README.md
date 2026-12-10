@@ -34,9 +34,10 @@ Inputs and outputs: [action.yml](./action.yml). `deps-patch: "true"` makes
 `deps` commits cut a patch release. A dry run on a push to a release branch
 reports the planned release in the `new_release_*` outputs. Check mode rejects semantic-release config
 outside `.releaserc.json`, a config that declares the analyzer, the notes
-generator, another plugin, or other keys, and `@semantic-release/github`
-comments or labels without `permission-issues` and `permission-pull-requests`
-set to `write`; pass the same permission inputs in both modes.
+generator, another plugin, or other keys. It also rejects
+`@semantic-release/github` discussions, and its comments, labels, or failure
+issues unless `permission-issues` and `permission-pull-requests` are `write`;
+pass the same permission inputs in both modes.
 
 The action puts its Node.js version ([action.yml](./action.yml)) on `PATH`
 for the rest of the job.
