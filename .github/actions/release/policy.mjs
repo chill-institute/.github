@@ -72,6 +72,15 @@ export function policy({ depsPatch }) {
   ];
 }
 
+export function releaseOutputs(next, { dryRun }) {
+  if (!next) return { new_release_published: "false" };
+  return {
+    new_release_published: dryRun ? "false" : "true",
+    new_release_version: next.version,
+    new_release_git_tag: next.gitTag,
+  };
+}
+
 export function compose(config, { depsPatch, permissions = {} }) {
   if (config === null || typeof config !== "object" || Array.isArray(config)) {
     throw new Error(".releaserc.json must hold a JSON object");

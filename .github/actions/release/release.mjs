@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import semanticRelease from "semantic-release";
-import { compose, parseFlag, pluginName } from "./policy.mjs";
+import { compose, parseFlag, pluginName, releaseOutputs } from "./policy.mjs";
 import { smoke } from "./smoke.mjs";
 
 const flags = ["--check", "--dry-run", "--no-ci"];
@@ -52,14 +52,9 @@ if (args.has("--check")) {
   if (args.has("--no-ci")) options.ci = false;
 
   const result = await semanticRelease(options);
-  const next = result ? result.nextRelease : undefined;
-  const outputs = next
-    ? {
-        new_release_published: "true",
-        new_release_version: next.version,
-        new_release_git_tag: next.gitTag,
-      }
-    : { new_release_published: "false" };
+  const outputs = releaseOutputs(result ? result.nextRelease : undefined, {
+    dryRun: options.dryRun === true,
+  });
 
   const lines = Object.entries(outputs).map(
     ([key, value]) => `${key}=${value}`,

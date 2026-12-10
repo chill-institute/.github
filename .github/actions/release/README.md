@@ -31,8 +31,9 @@ repository only. npm trusted publishing keeps working because the action runs
 inside the caller's workflow and job.
 
 Inputs and outputs: [action.yml](./action.yml). `deps-patch: "true"` makes
-`deps` commits cut a patch release. A dry run on a push to a release branch
-reports the planned release in the `new_release_*` outputs. Check mode rejects semantic-release config
+`deps` commits cut a patch release. A dry run never publishes:
+`new_release_published` is `false`, and `new_release_version` and
+`new_release_git_tag` hold the planned release. Check mode rejects semantic-release config
 outside `.releaserc.json`, a config that declares the analyzer, the notes
 generator, another plugin, or other keys. It also rejects
 `@semantic-release/github` discussions, and its comments, labels, or failure
