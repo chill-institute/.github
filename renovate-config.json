@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "chill.institute shared Renovate policy: daily, one-day release age, rebase only on conflict, patch and minor grouped per manager, majors separate, digest pinning, non-major automerge after every check passes.",
+  "description": "chill.institute shared Renovate policy: daily, one-day release age (two weeks for OpenTofu providers), rebase only on conflict, patch and minor grouped per manager, majors separate, digest pinning, non-major automerge after every check passes except shared chill-institute/.github actions.",
   "extends": [
     "config:recommended",
     "docker:pinDigests",
@@ -64,6 +64,17 @@
       "semanticCommitType": "ci"
     },
     {
+      "description": "Actions from chill-institute/.github update in their own PR and wait for review, so a shared action change never lands unreviewed",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchPackageNames": [
+        "chill-institute/.github"
+      ],
+      "groupName": "chill-institute/.github actions",
+      "automerge": false
+    },
+    {
       "description": "OpenTofu registry for providers and modules",
       "matchDatasources": [
         "terraform-provider",
@@ -93,6 +104,15 @@
       "schedule": [
         "at any time"
       ]
+    },
+    {
+      "description": "OpenTofu providers wait two weeks, need a release timestamp, and stay manual",
+      "matchDatasources": [
+        "terraform-provider"
+      ],
+      "minimumReleaseAge": "14 days",
+      "minimumReleaseAgeBehaviour": "timestamp-required",
+      "automerge": false
     },
     {
       "description": "Go toolchain bumps span mise, go.mod directives, and golang images; land them as one change",
