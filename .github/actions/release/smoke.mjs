@@ -7,6 +7,7 @@ import { pathToFileURL } from "node:url";
 import semanticRelease from "semantic-release";
 import {
   analyzer,
+  branchName,
   compose,
   notesGenerator,
   pluginName,
@@ -14,6 +15,7 @@ import {
 } from "./policy.mjs";
 
 export async function smoke({ options, depsPatch }) {
+  const branch = branchName([options.branches ?? "main"].flat()[0]);
   const work = mkdtempSync(join(tmpdir(), "release-smoke-"));
   try {
     const git = (...args) =>
@@ -23,10 +25,10 @@ export async function smoke({ options, depsPatch }) {
       "init",
       "--quiet",
       "--bare",
-      "--initial-branch=main",
+      `--initial-branch=${branch}`,
       remote,
     ]);
-    git("init", "--quiet", "--initial-branch=main");
+    git("init", "--quiet", `--initial-branch=${branch}`);
     git("remote", "add", "origin", `file://${remote}`);
     const commit = (...messages) => {
       for (const message of messages) {
@@ -44,7 +46,7 @@ export async function smoke({ options, depsPatch }) {
           message,
         );
       }
-      git("push", "--quiet", "origin", "main");
+      git("push", "--quiet", "origin", branch);
     };
     const tag = (release) => {
       git("-c", "tag.gpgSign=false", "tag", release.gitTag);
@@ -138,11 +140,23 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   guardRejects({ plugins: ["@semantic-release/exec"] }, /not installed/);
   guardRejects({ extends: "shared" }, /unsupported/);
   guardRejects([], /JSON object/);
+  guardRejects(
+    { plugins: ["@semantic-release/github"] },
+    /need permission-issues and permission-pull-requests/,
+  );
+  assert.doesNotThrow(() =>
+    compose(
+      { plugins: ["@semantic-release/github"] },
+      { depsPatch: false, permissions: { issues: "write", pullRequests: "write" } },
+    ),
+  );
   for (const plugin of publishPlugins) {
     await import(plugin);
   }
-  const config = { branches: ["main"], tagFormat: "v${version}" };
-  for (const depsPatch of [false, true]) {
+  for (const [config, depsPatch] of [
+    [{ branches: ["main"], tagFormat: "v${version}" }, false],
+    [{ branches: [{ name: "release" }] }, true],
+  ]) {
     const tags = await smoke({ options: compose(config, { depsPatch }), depsPatch });
     console.log(`release smoke ok (deps-patch ${depsPatch}): ${tags.join(", ")}`);
   }

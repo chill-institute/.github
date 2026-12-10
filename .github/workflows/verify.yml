@@ -48,7 +48,7 @@ jobs:
 
       - name: Write a caller release config
         run: |
-          printf '%s\n' '{"branches":["main"],"plugins":[["@semantic-release/github",{"successComment":false}]]}' >.releaserc.json
+          printf '%s\n' '{"branches":["main"],"plugins":[["@semantic-release/github",{"successComment":false,"failComment":false,"releasedLabels":false}]]}' >.releaserc.json
 
       - name: Check the release action
         uses: ./.github/actions/release # zizmor: ignore[self-repository]

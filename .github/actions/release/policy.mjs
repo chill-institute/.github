@@ -7,10 +7,15 @@ export const publishPlugins = [
 ];
 
 const configKeys = ["branches", "tagFormat", "plugins"];
+const githubPlugin = "@semantic-release/github";
+const githubWrites = ["successComment", "failComment", "releasedLabels"];
 const preset = "conventionalcommits";
 
 export const pluginName = (plugin) =>
   Array.isArray(plugin) ? plugin[0] : plugin;
+
+export const branchName = (branch) =>
+  typeof branch === "string" ? branch : branch?.name;
 
 export function parseFlag(name, value) {
   if (value === undefined || value === "" || value === "false") return false;
@@ -53,7 +58,7 @@ export function policy({ depsPatch }) {
   ];
 }
 
-export function compose(config, { depsPatch }) {
+export function compose(config, { depsPatch, permissions = {} }) {
   if (config === null || typeof config !== "object" || Array.isArray(config)) {
     throw new Error(".releaserc.json must hold a JSON object");
   }
@@ -85,6 +90,19 @@ export function compose(config, { depsPatch }) {
     if (!publishPlugins.includes(name)) {
       throw new Error(
         `.releaserc.json plugin ${name} is not installed; use ${publishPlugins.join(", ")}`,
+      );
+    }
+  }
+  const github = plugins.find((plugin) => pluginName(plugin) === githubPlugin);
+  if (github) {
+    const options = (Array.isArray(github) && github[1]) || {};
+    const writes = githubWrites.filter((key) => options[key] !== false);
+    if (
+      writes.length > 0 &&
+      (permissions.issues !== "write" || permissions.pullRequests !== "write")
+    ) {
+      throw new Error(
+        `${githubPlugin} ${writes.join(", ")} need permission-issues and permission-pull-requests set to write, or set them to false`,
       );
     }
   }

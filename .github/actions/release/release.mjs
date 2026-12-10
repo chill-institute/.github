@@ -1,4 +1,4 @@
-import { appendFileSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import semanticRelease from "semantic-release";
 import { compose, parseFlag, pluginName } from "./policy.mjs";
 import { smoke } from "./smoke.mjs";
@@ -10,9 +10,34 @@ if (unknown.length > 0) {
   throw new Error(`Unknown arguments: ${unknown.join(" ")}`);
 }
 
+const extensions = ["", ".json", ".yaml", ".yml", ".js", ".ts", ".cjs", ".mjs"];
+const otherSources = [
+  ...[".releaserc", ".config/releaserc"].flatMap((base) =>
+    extensions.map((extension) => `${base}${extension}`),
+  ),
+  ...[".js", ".ts", ".cjs", ".mjs"].map((extension) => `release.config${extension}`),
+].filter((file) => file !== ".releaserc.json" && existsSync(file));
+if (
+  existsSync("package.json") &&
+  Object.hasOwn(JSON.parse(readFileSync("package.json", "utf8")), "release")
+) {
+  otherSources.push("package.json release");
+}
+if (otherSources.length > 0) {
+  throw new Error(
+    `Move semantic-release config from ${otherSources.join(", ")} into .releaserc.json`,
+  );
+}
+
 const depsPatch = parseFlag("DEPS_PATCH", process.env.DEPS_PATCH);
 const config = JSON.parse(readFileSync(".releaserc.json", "utf8"));
-const options = compose(config, { depsPatch });
+const options = compose(config, {
+  depsPatch,
+  permissions: {
+    issues: process.env.PERMISSION_ISSUES,
+    pullRequests: process.env.PERMISSION_PULL_REQUESTS,
+  },
+});
 
 if (args.has("--check")) {
   for (const plugin of options.plugins) {

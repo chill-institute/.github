@@ -39,7 +39,7 @@ outputs:
     description: Token minted for the current repository; empty in check mode.
     value: ${{ steps.app.outputs.token }}
   new_release_published:
-    description: true when a release was planned or cut.
+    description: true when a release was cut, or planned in a dry run.
     value: ${{ steps.release.outputs.new_release_published }}
   new_release_git_tag:
     description: Tag of the new release.
@@ -97,6 +97,8 @@ runs:
       shell: bash
       env:
         DEPS_PATCH: ${{ inputs.deps-patch }}
+        PERMISSION_ISSUES: ${{ inputs.permission-issues }}
+        PERMISSION_PULL_REQUESTS: ${{ inputs.permission-pull-requests }}
       run: node "$GITHUB_ACTION_PATH/release.mjs" --check
 
     - name: Mint a repository token
@@ -117,11 +119,15 @@ runs:
       if: ${{ inputs.mode == 'release' }}
       shell: bash
       env:
-        GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+        TOKEN: ${{ steps.app.outputs.token }}
         DEPS_PATCH: ${{ inputs.deps-patch }}
         DRY_RUN: ${{ inputs.dry-run }}
+        PERMISSION_ISSUES: ${{ inputs.permission-issues }}
+        PERMISSION_PULL_REQUESTS: ${{ inputs.permission-pull-requests }}
       run: |
         set -euo pipefail
+        unset GIT_CREDENTIALS
+        export GH_TOKEN="$TOKEN" GITHUB_TOKEN="$TOKEN"
         args=()
         if [[ "$DRY_RUN" == true ]]; then
           args+=(--dry-run)
