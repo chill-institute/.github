@@ -16,6 +16,13 @@ export const pluginName = (plugin) =>
 const plainBranch = /^[\w./-]+$/;
 const maintenanceBranch = /^\d+\.(\d+\.)?x$/;
 
+export function branchNames(branches) {
+  return [branches ?? "main"]
+    .flat()
+    .map((branch) => (typeof branch === "string" ? branch : branch?.name))
+    .filter((name) => typeof name === "string" && plainBranch.test(name));
+}
+
 export function releaseBranch(branches) {
   const names = [branches ?? "main"].flat().flatMap((branch) => {
     const entry = typeof branch === "string" ? { name: branch } : branch;

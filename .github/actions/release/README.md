@@ -36,11 +36,13 @@ Inputs and outputs: [action.yml](./action.yml). `deps-patch: "true"` makes
 `new_release_git_tag` hold the planned release. A run outside a known CI
 without `--no-ci` is a dry run too.
 
-Both modes reject semantic-release config outside `.releaserc.json`, including
-search places added by a cosmiconfig meta config. Check mode rejects a config
-that declares the analyzer, the notes generator, another plugin, or other keys.
-semantic-release then validates the caller's branches and plugins, and each
-`@semantic-release/github` entry's options. Every `@semantic-release/github`
+Both modes reject semantic-release config outside `.releaserc.json`, a
+cosmiconfig meta config, and cosmiconfig directives such as `$import`. Check
+mode rejects a config that declares the analyzer, the notes generator, another
+plugin, or other keys. semantic-release then loads the caller's plugins and
+validates its branches, and each `@semantic-release/github` entry's options are
+checked. Options of the other publish plugins are checked only in release
+mode. Every `@semantic-release/github`
 entry is rejected if it uses discussions, if its comments or released labels
 are on without `permission-issues` and `permission-pull-requests` set to
 `write`, or if its failure issues are on without `permission-issues` set to

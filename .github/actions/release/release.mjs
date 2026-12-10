@@ -1,10 +1,9 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { cosmiconfig } from "cosmiconfig";
-import envCi from "env-ci";
 import semanticRelease from "semantic-release";
 import { compose, parseFlag, pluginName, releaseOutputs } from "./policy.mjs";
+import { cosmiconfig, envCi } from "./semantic-release-deps.mjs";
 import { smoke } from "./smoke.mjs";
 
 const flags = ["--check", "--dry-run", "--no-ci"];
@@ -21,10 +20,10 @@ const otherSources = [
   ),
   ...[".js", ".ts", ".cjs", ".mjs"].map((extension) => `release.config${extension}`),
 ].filter((file) => file !== ".releaserc.json" && existsSync(file));
-if (
-  existsSync("package.json") &&
-  Object.hasOwn(JSON.parse(readFileSync("package.json", "utf8")), "release")
-) {
+const packageJson = existsSync("package.json")
+  ? JSON.parse(readFileSync("package.json", "utf8"))
+  : {};
+if (Object.hasOwn(packageJson, "release")) {
   otherSources.push("package.json release");
 }
 if (otherSources.length > 0) {
@@ -32,17 +31,30 @@ if (otherSources.length > 0) {
     `Move semantic-release config from ${otherSources.join(", ")} into .releaserc.json`,
   );
 }
+const metaSources = [
+  "package.yaml",
+  ...extensions.slice(1).map((extension) => `.config/config${extension}`),
+].filter((file) => existsSync(file));
+if (Object.hasOwn(packageJson, "cosmiconfig")) {
+  metaSources.push("package.json cosmiconfig");
+}
+if (metaSources.length > 0) {
+  throw new Error(
+    `Remove the cosmiconfig meta config in ${metaSources.join(", ")}; semantic-release config belongs in .releaserc.json only`,
+  );
+}
 
 const depsPatch = parseFlag("DEPS_PATCH", process.env.DEPS_PATCH);
 const config = JSON.parse(readFileSync(".releaserc.json", "utf8"));
 const discovered = await cosmiconfig("release").search(process.cwd());
-if (
-  !discovered ||
-  discovered.filepath !== resolve(".releaserc.json") ||
-  !isDeepStrictEqual(discovered.config, config)
-) {
+if (!discovered || discovered.filepath !== resolve(".releaserc.json")) {
   throw new Error(
     `semantic-release would load ${discovered ? relative(process.cwd(), discovered.filepath) : "no config"}; keep its config in .releaserc.json only`,
+  );
+}
+if (!isDeepStrictEqual(discovered.config, config)) {
+  throw new Error(
+    "semantic-release would load .releaserc.json with other content than its JSON; remove $import and other cosmiconfig directives",
   );
 }
 const options = compose(config, {

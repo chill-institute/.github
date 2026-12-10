@@ -10,6 +10,7 @@ import {
   analyzer,
   compose,
   notesGenerator,
+  branchNames,
   pluginName,
   publishPlugins,
   releaseBranch,
@@ -151,6 +152,9 @@ function rejection(error) {
 }
 
 async function validate({ options, env, cwd, git, branch }) {
+  for (const name of branchNames(options.branches)) {
+    if (name !== branch) git("push", "--quiet", "origin", `HEAD:refs/heads/${name}`);
+  }
   git("checkout", "--quiet", "-b", checkBranch);
   try {
     const result = await semanticRelease(

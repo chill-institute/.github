@@ -12,6 +12,7 @@ import { dirname, join } from "node:path";
 import { after, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { compose } from "./policy.mjs";
+import { envCi } from "./semantic-release-deps.mjs";
 
 const releaseScript = join(dirname(fileURLToPath(import.meta.url)), "release.mjs");
 const scratch = mkdtempSync(join(tmpdir(), "release-test-"));
@@ -31,6 +32,10 @@ const env = {
   GIT_CONFIG_GLOBAL: "/dev/null",
   GIT_CONFIG_NOSYSTEM: "1",
 };
+
+test("the scratch environment is outside any CI env-ci knows", () => {
+  assert.equal(envCi({ env, cwd: scratch }).isCi, false);
+});
 
 let repos = 0;
 function repo(files) {
@@ -127,7 +132,7 @@ describe("release mode", () => {
     assert.deepEqual(tags(scratchRepo), ["v1.0.0"]);
   });
 
-  test("config that cosmiconfig discovers beside .releaserc.json is rejected", () => {
+  test("a cosmiconfig meta config is rejected", () => {
     const files = {
       ".releaserc.json": { branches: ["main"], plugins: [] },
       ".config/config.json": { cosmiconfig: { searchPlaces: ["extra.json"] } },
@@ -137,9 +142,20 @@ describe("release mode", () => {
       const scratchRepo = repo(files);
       const result = release(scratchRepo, args);
       assert.notEqual(result.status, 0, `${args}: ${result.stdout}`);
-      assert.match(result.stderr, /extra\.json/);
+      assert.match(result.stderr, /\.config\/config\.json/);
       assert.deepEqual(result.outputs, {});
     }
+  });
+
+  test("a cosmiconfig $import in .releaserc.json is rejected", () => {
+    const scratchRepo = repo({
+      ".releaserc.json": { $import: "extra.json", branches: ["main"], plugins: [] },
+      "extra.json": { tagFormat: "unreviewed-${version}" },
+    });
+    const result = release(scratchRepo, ["--dry-run", "--no-ci"]);
+    assert.notEqual(result.status, 0, result.stdout);
+    assert.match(result.stderr, /\$import/);
+    assert.deepEqual(result.outputs, {});
   });
 });
 
@@ -160,6 +176,17 @@ describe("check mode", () => {
     });
     assert.notEqual(result.status, 0, result.stdout);
     assert.match(result.stderr, /ERELEASEBRANCHES/);
+  });
+
+  test("lets semantic-release validate every named branch", () => {
+    for (const [branches, code] of [
+      [["main", { name: "beta", prerelease: "beta channel" }], /EPRERELEASEBRANCH/],
+      [["main", "next", "next-major", "later"], /ERELEASEBRANCHES/],
+    ]) {
+      const result = check({ branches, plugins: [] });
+      assert.notEqual(result.status, 0, result.stdout);
+      assert.match(result.stderr, code);
+    }
   });
 
   test("validates @semantic-release/github options", () => {
