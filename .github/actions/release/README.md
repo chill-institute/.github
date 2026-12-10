@@ -33,12 +33,25 @@ inside the caller's workflow and job.
 Inputs and outputs: [action.yml](./action.yml). `deps-patch: "true"` makes
 `deps` commits cut a patch release. A dry run never publishes:
 `new_release_published` is `false`, and `new_release_version` and
-`new_release_git_tag` hold the planned release. Check mode rejects semantic-release config
-outside `.releaserc.json`, a config that declares the analyzer, the notes
-generator, another plugin, or other keys. It also rejects
-`@semantic-release/github` discussions, and its comments, labels, or failure
-issues unless `permission-issues` and `permission-pull-requests` are `write`;
-pass the same permission inputs in both modes.
+`new_release_git_tag` hold the planned release. A run outside a known CI
+without `--no-ci` is a dry run too.
+
+Both modes reject semantic-release config outside `.releaserc.json`, a
+cosmiconfig meta config (a `cosmiconfig` key in `package.json`, `package.yaml`,
+or `.config/config.*`, and any `.config/config` script), and a config
+that declares the analyzer, the notes generator, another plugin, or other keys.
+Both modes also reject every `@semantic-release/github` entry that uses
+discussions, that has comments or released labels on without
+`permission-issues` and `permission-pull-requests` set to `write`, or that has
+failure issues on without `permission-issues` set to `write`.
+
+Check mode then has semantic-release load the caller's plugins and validate its
+branches against a scratch remote that holds only the release branch, and runs
+each `@semantic-release/github` entry's option checks. When the branches name
+no plain release branch, such as only a glob, check mode prints that it skipped
+the branch check. Other branches and the other publish plugins' options are
+checked only in release mode.
+Pass the same permission inputs in both modes.
 
 The action puts its Node.js version ([action.yml](./action.yml)) on `PATH`
 for the rest of the job.

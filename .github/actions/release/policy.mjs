@@ -16,6 +16,13 @@ export const pluginName = (plugin) =>
 const plainBranch = /^[\w./-]+$/;
 const maintenanceBranch = /^\d+\.(\d+\.)?x$/;
 
+export function branchNames(branches) {
+  return [branches ?? "main"]
+    .flat()
+    .map((branch) => (typeof branch === "string" ? branch : branch?.name))
+    .filter((name) => typeof name === "string" && plainBranch.test(name));
+}
+
 export function releaseBranch(branches) {
   const names = [branches ?? "main"].flat().flatMap((branch) => {
     const entry = typeof branch === "string" ? { name: branch } : branch;
@@ -116,8 +123,10 @@ export function compose(config, { depsPatch, permissions = {} }) {
       );
     }
   }
-  const github = plugins.find((plugin) => pluginName(plugin) === githubPlugin);
-  if (github) {
+  const githubEntries = plugins.filter(
+    (plugin) => pluginName(plugin) === githubPlugin,
+  );
+  for (const github of githubEntries) {
     const options = (Array.isArray(github) && github[1]) || {};
     if (options.discussionCategoryName) {
       throw new Error(
@@ -125,20 +134,20 @@ export function compose(config, { depsPatch, permissions = {} }) {
       );
     }
     const off = (...keys) => keys.some((key) => options[key] === false);
-    const writes = [
-      ...(off("successComment", "successCommentCondition")
-        ? []
-        : ["success comments and released labels"]),
-      ...(off("failComment", "failCommentCondition", "failTitle")
-        ? []
-        : ["failure issues"]),
-    ];
     if (
-      writes.length > 0 &&
+      !off("successComment", "successCommentCondition") &&
       (permissions.issues !== "write" || permissions.pullRequests !== "write")
     ) {
       throw new Error(
-        `${githubPlugin} ${writes.join(" and ")} need permission-issues and permission-pull-requests set to write; turn them off or set both inputs`,
+        `${githubPlugin} success comments and released labels need permission-issues and permission-pull-requests set to write; turn them off or set both inputs`,
+      );
+    }
+    if (
+      !off("failComment", "failCommentCondition", "failTitle") &&
+      permissions.issues !== "write"
+    ) {
+      throw new Error(
+        `${githubPlugin} failure issues need permission-issues set to write; turn them off or set the input`,
       );
     }
   }

@@ -25,7 +25,8 @@ run = ".github/actions/scan/plan.test.sh"
 description = "Check the release policy and config guard against scratch histories for both deps-patch profiles"
 run = [
   "npm ci --prefix .github/actions/release --ignore-scripts --no-audit --no-fund",
-  "node .github/actions/release/smoke.mjs"
+  "node .github/actions/release/smoke.mjs",
+  "node --test .github/actions/release/release.test.mjs"
 ]
 
 [tasks.verify]

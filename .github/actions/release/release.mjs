@@ -1,6 +1,12 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { extname, relative, resolve } from "node:path";
 import semanticRelease from "semantic-release";
 import { compose, parseFlag, pluginName, releaseOutputs } from "./policy.mjs";
+import {
+  cosmiconfig,
+  defaultLoaders,
+  envCi,
+} from "./semantic-release-deps.mjs";
 import { smoke } from "./smoke.mjs";
 
 const flags = ["--check", "--dry-run", "--no-ci"];
@@ -17,15 +23,33 @@ const otherSources = [
   ),
   ...[".js", ".ts", ".cjs", ".mjs"].map((extension) => `release.config${extension}`),
 ].filter((file) => file !== ".releaserc.json" && existsSync(file));
-if (
-  existsSync("package.json") &&
-  Object.hasOwn(JSON.parse(readFileSync("package.json", "utf8")), "release")
-) {
+const packageJson = existsSync("package.json")
+  ? JSON.parse(readFileSync("package.json", "utf8"))
+  : {};
+if (Object.hasOwn(packageJson, "release")) {
   otherSources.push("package.json release");
 }
 if (otherSources.length > 0) {
   throw new Error(
     `Move semantic-release config from ${otherSources.join(", ")} into .releaserc.json`,
+  );
+}
+const scripts = [".js", ".ts", ".cjs", ".mjs"];
+const metaSources = [
+  "package.json",
+  "package.yaml",
+  ...extensions.slice(1).map((extension) => `.config/config${extension}`),
+].filter((file) => {
+  if (!existsSync(file)) return false;
+  if (scripts.includes(extname(file))) return true;
+  const content = readFileSync(file, "utf8");
+  if (content.trim() === "") return false;
+  const meta = defaultLoaders[extname(file)](file, content);
+  return meta !== null && typeof meta === "object" && Object.hasOwn(meta, "cosmiconfig");
+});
+if (metaSources.length > 0) {
+  throw new Error(
+    `cosmiconfig would run or read ${metaSources.join(", ")} as meta config; remove the script or its cosmiconfig key so semantic-release reads only .releaserc.json`,
   );
 }
 
@@ -38,6 +62,12 @@ const options = compose(config, {
     pullRequests: process.env.PERMISSION_PULL_REQUESTS,
   },
 });
+const discovered = await cosmiconfig("release").search(process.cwd());
+if (!discovered || discovered.filepath !== resolve(".releaserc.json")) {
+  throw new Error(
+    `semantic-release would load ${discovered ? relative(process.cwd(), discovered.filepath) : "no config"}; keep its config in .releaserc.json only`,
+  );
+}
 
 if (args.has("--check")) {
   for (const plugin of options.plugins) {
@@ -48,7 +78,10 @@ if (args.has("--check")) {
     `release config ok (deps-patch ${depsPatch}): ${tags.join(", ")}`,
   );
 } else {
-  if (args.has("--dry-run")) options.dryRun = true;
+  const { isCi } = envCi({ env: process.env, cwd: process.cwd() });
+  if (args.has("--dry-run") || (!isCi && !args.has("--no-ci"))) {
+    options.dryRun = true;
+  }
   if (args.has("--no-ci")) options.ci = false;
 
   const result = await semanticRelease(options);

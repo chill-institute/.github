@@ -4,11 +4,13 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import * as github from "@semantic-release/github";
 import semanticRelease from "semantic-release";
 import {
   analyzer,
   compose,
   notesGenerator,
+  branchNames,
   pluginName,
   publishPlugins,
   releaseBranch,
@@ -92,6 +94,8 @@ export async function smoke({ options, depsPatch }) {
     };
 
     commit("chore: smoke base", "feat: smoke feature", "fix: smoke fix");
+    await validate({ options, env, cwd: work, git, branch });
+    await validateGithub({ options, env });
     const first = await plan();
     expectRelease(first, "1.0.0", "smoke feature");
     tag(first);
@@ -135,6 +139,65 @@ export async function smoke({ options, depsPatch }) {
 }
 
 const devNull = { write: () => true };
+const silent = { log() {}, warn() {}, error() {}, success() {} };
+const checkBranch = "release-config-check";
+
+function rejection(error) {
+  const errors = [...(error.errors ?? [error])];
+  return new Error(
+    `semantic-release rejects the config: ${errors
+      .map((cause) => [cause.code, cause.message].filter(Boolean).join(" "))
+      .join("; ")}`,
+    { cause: error },
+  );
+}
+
+async function validate({ options, env, cwd, git, branch }) {
+  if (!branchNames(options.branches).includes(branch)) {
+    console.log(
+      "release branch check skipped: branches name no plain release branch",
+    );
+    return;
+  }
+  git("checkout", "--quiet", "-b", checkBranch);
+  try {
+    const result = await semanticRelease(
+      { ...options, dryRun: true, ci: false },
+      { cwd, env, stdout: devNull, stderr: devNull },
+    ).catch((error) => {
+      throw rejection(error);
+    });
+    if (result !== false) {
+      throw new Error(`branches must not publish from ${checkBranch}`);
+    }
+  } finally {
+    git("checkout", "--quiet", branch);
+  }
+}
+
+async function validateGithub({ options, env }) {
+  for (const plugin of options.plugins) {
+    if (pluginName(plugin) !== "@semantic-release/github") continue;
+    const config = { ...((Array.isArray(plugin) && plugin[1]) || {}) };
+    const failures = await github
+      .verifyConditions(config, {
+        env,
+        options: {
+          ...options,
+          repositoryUrl: "https://github.com/example/release-config-check.git",
+        },
+        logger: silent,
+      })
+      .then(
+        () => [],
+        (error) => [...(error.errors ?? [error])],
+      );
+    const invalid = failures.filter(({ code }) => code !== "ENOGHTOKEN");
+    if (invalid.length > 0) {
+      throw rejection({ errors: invalid });
+    }
+  }
+}
 
 function guardRejects(config, pattern) {
   assert.throws(() => compose(config, { depsPatch: false }), pattern);
