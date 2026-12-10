@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -20,13 +21,8 @@ after(() => rmSync(scratch, { recursive: true, force: true }));
 
 const env = {
   ...Object.fromEntries(
-    Object.entries(process.env).filter(
-      ([key]) =>
-        !key.startsWith("GIT_") &&
-        !key.startsWith("GITHUB_") &&
-        !key.startsWith("RUNNER_") &&
-        !["CI", "GH_TOKEN", "DEPS_PATCH"].includes(key) &&
-        !key.startsWith("PERMISSION_"),
+    ["PATH", "HOME", "TMPDIR", "LANG"].flatMap((key) =>
+      process.env[key] === undefined ? [] : [[key, process.env[key]]],
     ),
   ),
   GIT_CONFIG_GLOBAL: "/dev/null",
@@ -151,6 +147,7 @@ describe("release mode", () => {
     const scratchRepo = repo({
       ".releaserc.json": { branches: ["main"], plugins: [] },
       ".config/config.yaml": "theme: dark\n",
+      ".config/config.json": "",
       "package.json": { name: "scratch", private: true },
     });
     const result = release(scratchRepo, ["--dry-run", "--no-ci"]);
@@ -158,15 +155,19 @@ describe("release mode", () => {
     assert.equal(result.outputs.new_release_git_tag, "v1.0.0");
   });
 
-  test("a cosmiconfig $import in .releaserc.json is rejected", () => {
-    const scratchRepo = repo({
-      ".releaserc.json": { $import: "extra.json", branches: ["main"], plugins: [] },
-      "extra.json": { tagFormat: "unreviewed-${version}" },
-    });
-    const result = release(scratchRepo, ["--dry-run", "--no-ci"]);
-    assert.notEqual(result.status, 0, result.stdout);
-    assert.match(result.stderr, /\$import/);
-    assert.deepEqual(result.outputs, {});
+  test("a cosmiconfig $import in .releaserc.json runs nothing", () => {
+    for (const args of [["--dry-run", "--no-ci"], ["--check"]]) {
+      const scratchRepo = repo({
+        ".releaserc.json": { $import: "imported.mjs", branches: ["main"], plugins: [] },
+        "imported.mjs":
+          'import { writeFileSync } from "node:fs";\nwriteFileSync("imported-ran", "");\nexport default {};\n',
+      });
+      const result = release(scratchRepo, args);
+      assert.notEqual(result.status, 0, result.stdout);
+      assert.match(result.stderr, /\$import are unsupported/);
+      assert.equal(existsSync(join(scratchRepo.work, "imported-ran")), false);
+      assert.deepEqual(result.outputs, {});
+    }
   });
 });
 
@@ -200,11 +201,16 @@ describe("check mode", () => {
         { name: "beta", prerelease: true },
         { name: "alpha", prerelease: true },
       ],
-      ["release-*"],
     ]) {
       const result = check({ branches, plugins: [] });
       assert.equal(result.status, 0, result.stderr);
     }
+  });
+
+  test("reports a skipped branch check when no plain release branch is named", () => {
+    const result = check({ branches: ["release-*"], plugins: [] });
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /release branch check skipped/);
   });
 
   test("validates @semantic-release/github options", () => {

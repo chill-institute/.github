@@ -153,7 +153,12 @@ function rejection(error) {
 }
 
 async function validate({ options, env, cwd, git, branch }) {
-  if (!branchNames(options.branches).includes(branch)) return;
+  if (!branchNames(options.branches).includes(branch)) {
+    console.log(
+      "release branch check skipped: branches name no plain release branch",
+    );
+    return;
+  }
   git("checkout", "--quiet", "-b", checkBranch);
   try {
     const result = await semanticRelease(

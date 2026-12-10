@@ -37,7 +37,8 @@ Inputs and outputs: [action.yml](./action.yml). `deps-patch: "true"` makes
 without `--no-ci` is a dry run too.
 
 Both modes reject semantic-release config outside `.releaserc.json`, a
-cosmiconfig meta config, cosmiconfig directives such as `$import`, and a config
+cosmiconfig meta config (a `cosmiconfig` key in `package.json`, `package.yaml`,
+or `.config/config.*`, and any `.config/config` script), and a config
 that declares the analyzer, the notes generator, another plugin, or other keys.
 Both modes also reject every `@semantic-release/github` entry that uses
 discussions, that has comments or released labels on without
@@ -46,8 +47,10 @@ failure issues on without `permission-issues` set to `write`.
 
 Check mode then has semantic-release load the caller's plugins and validate its
 branches against a scratch remote that holds only the release branch, and runs
-each `@semantic-release/github` entry's option checks. Other branches and the
-other publish plugins' options are checked only in release mode.
+each `@semantic-release/github` entry's option checks. When the branches name
+no plain release branch, such as only a glob, check mode prints that it skipped
+the branch check. Other branches and the other publish plugins' options are
+checked only in release mode.
 Pass the same permission inputs in both modes.
 
 The action puts its Node.js version ([action.yml](./action.yml)) on `PATH`
