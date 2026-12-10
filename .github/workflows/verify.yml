@@ -33,3 +33,25 @@ jobs:
       - name: Scan pushed range
         if: ${{ !cancelled() }}
         uses: chill-institute/.github/.github/actions/scan@6c359a8798843c034900dd656eb3f75295239587 # v1.1.0
+
+  release-check:
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+    strategy:
+      matrix:
+        deps-patch: ["false", "true"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Write a caller release config
+        run: |
+          printf '%s\n' '{"branches":["main"],"plugins":[["@semantic-release/github",{"successComment":false}]]}' >.releaserc.json
+
+      - name: Check the release action
+        uses: ./.github/actions/release # zizmor: ignore[self-repository]
+        with:
+          mode: check
+          deps-patch: ${{ matrix.deps-patch }}

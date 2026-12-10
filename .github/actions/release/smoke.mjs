@@ -1,0 +1,149 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
+import semanticRelease from "semantic-release";
+import {
+  analyzer,
+  compose,
+  notesGenerator,
+  pluginName,
+  publishPlugins,
+} from "./policy.mjs";
+
+export async function smoke({ options, depsPatch }) {
+  const work = mkdtempSync(join(tmpdir(), "release-smoke-"));
+  try {
+    const git = (...args) =>
+      execFileSync("git", args, { cwd: work, stdio: "pipe" });
+    const remote = join(work, "remote.git");
+    execFileSync("git", [
+      "init",
+      "--quiet",
+      "--bare",
+      "--initial-branch=main",
+      remote,
+    ]);
+    git("init", "--quiet", "--initial-branch=main");
+    git("remote", "add", "origin", `file://${remote}`);
+    const commit = (...messages) => {
+      for (const message of messages) {
+        git(
+          "-c",
+          "user.name=smoke",
+          "-c",
+          "user.email=smoke@example.invalid",
+          "-c",
+          "commit.gpgSign=false",
+          "commit",
+          "--quiet",
+          "--allow-empty",
+          "-m",
+          message,
+        );
+      }
+      git("push", "--quiet", "origin", "main");
+    };
+    const tag = (release) => {
+      git("-c", "tag.gpgSign=false", "tag", release.gitTag);
+      git("push", "--quiet", "origin", release.gitTag);
+    };
+
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(
+        ([key]) =>
+          !["GITHUB_ACTIONS", "GITHUB_TOKEN", "GH_TOKEN"].includes(key),
+      ),
+    );
+    const plan = async () => {
+      const result = await semanticRelease(
+        {
+          ...options,
+          plugins: options.plugins.filter((plugin) =>
+            [analyzer, notesGenerator].includes(pluginName(plugin)),
+          ),
+          dryRun: true,
+          ci: false,
+        },
+        { cwd: work, env, stdout: devNull, stderr: devNull },
+      );
+      return result ? result.nextRelease : undefined;
+    };
+    const expectRelease = (release, version, note) => {
+      if (
+        !release ||
+        release.version !== version ||
+        (note && !release.notes.includes(note))
+      ) {
+        throw new Error(
+          `Expected ${version}${note ? ` with "${note}"` : ""}, got ${JSON.stringify(release)}`,
+        );
+      }
+    };
+
+    commit("chore: smoke base", "feat: smoke feature", "fix: smoke fix");
+    const first = await plan();
+    expectRelease(first, "1.0.0", "smoke feature");
+    tag(first);
+
+    commit(
+      "build: smoke build",
+      "chore: smoke chore",
+      "ci: smoke ci",
+      "docs: smoke docs",
+      "test: smoke test",
+    );
+    const quiet = await plan();
+    if (quiet) {
+      throw new Error(`Non-releasing types cut ${quiet.version}`);
+    }
+
+    commit("fix: smoke patch");
+    const patch = await plan();
+    expectRelease(patch, "1.0.1");
+    tag(patch);
+
+    commit("refactor: smoke refactor");
+    const refactor = await plan();
+    expectRelease(refactor, "1.0.2", "smoke refactor");
+    tag(refactor);
+
+    commit("deps: smoke dependency");
+    const dependency = await plan();
+    if (depsPatch) {
+      expectRelease(dependency, "1.0.3", "smoke dependency");
+    } else if (dependency) {
+      throw new Error(`deps cut ${dependency.version} without deps-patch`);
+    }
+
+    return [first, patch, refactor, ...(dependency ? [dependency] : [])].map(
+      (release) => release.gitTag,
+    );
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
+const devNull = { write: () => true };
+
+function guardRejects(config, pattern) {
+  assert.throws(() => compose(config, { depsPatch: false }), pattern);
+}
+
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  guardRejects({ plugins: [analyzer] }, /policy owns/);
+  guardRejects({ plugins: [[notesGenerator, {}]] }, /policy owns/);
+  guardRejects({ plugins: ["@semantic-release/exec"] }, /not installed/);
+  guardRejects({ extends: "shared" }, /unsupported/);
+  guardRejects([], /JSON object/);
+  for (const plugin of publishPlugins) {
+    await import(plugin);
+  }
+  const config = { branches: ["main"], tagFormat: "v${version}" };
+  for (const depsPatch of [false, true]) {
+    const tags = await smoke({ options: compose(config, { depsPatch }), depsPatch });
+    console.log(`release smoke ok (deps-patch ${depsPatch}): ${tags.join(", ")}`);
+  }
+}

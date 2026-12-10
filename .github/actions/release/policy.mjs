@@ -1,0 +1,92 @@
+export const analyzer = "@semantic-release/commit-analyzer";
+export const notesGenerator = "@semantic-release/release-notes-generator";
+export const publishPlugins = [
+  "@semantic-release/github",
+  "@semantic-release/npm",
+  "@jno21/semantic-release-github-commit",
+];
+
+const configKeys = ["branches", "tagFormat", "plugins"];
+const preset = "conventionalcommits";
+
+export const pluginName = (plugin) =>
+  Array.isArray(plugin) ? plugin[0] : plugin;
+
+export function parseFlag(name, value) {
+  if (value === undefined || value === "" || value === "false") return false;
+  if (value === "true") return true;
+  throw new Error(`${name} must be true or false, got ${JSON.stringify(value)}`);
+}
+
+export function policy({ depsPatch }) {
+  const types = [
+    { type: "feat", release: "minor", section: "Features" },
+    { type: "fix", release: "patch", section: "Bug Fixes" },
+    ...(depsPatch
+      ? [{ type: "deps", release: "patch", section: "Dependencies" }]
+      : []),
+    { type: "perf", release: "patch", section: "Performance Improvements" },
+    { type: "refactor", release: "patch", section: "Code Refactoring" },
+    { type: "revert", release: "patch", section: "Reverts" },
+  ];
+  return [
+    [
+      analyzer,
+      {
+        preset,
+        releaseRules: [
+          { breaking: true, release: "major" },
+          { revert: true, release: "patch" },
+          ...types.map(({ type, release }) => ({ type, release })),
+        ],
+      },
+    ],
+    [
+      notesGenerator,
+      {
+        preset,
+        presetConfig: {
+          types: types.map(({ type, section }) => ({ type, section })),
+        },
+      },
+    ],
+  ];
+}
+
+export function compose(config, { depsPatch }) {
+  if (config === null || typeof config !== "object" || Array.isArray(config)) {
+    throw new Error(".releaserc.json must hold a JSON object");
+  }
+  const unknown = Object.keys(config).filter((key) => !configKeys.includes(key));
+  if (unknown.length > 0) {
+    throw new Error(
+      `.releaserc.json keys ${unknown.join(", ")} are unsupported; use ${configKeys.join(", ")}`,
+    );
+  }
+  const plugins = config.plugins ?? [];
+  if (!Array.isArray(plugins)) {
+    throw new Error(".releaserc.json plugins must be an array");
+  }
+  for (const plugin of plugins) {
+    const name = pluginName(plugin);
+    if (
+      typeof name !== "string" ||
+      (Array.isArray(plugin) && plugin.length > 2)
+    ) {
+      throw new Error(
+        `.releaserc.json plugin ${JSON.stringify(plugin)} must be a name or [name, options]`,
+      );
+    }
+    if (name === analyzer || name === notesGenerator) {
+      throw new Error(
+        `.releaserc.json declares ${name}; the shared release policy owns it`,
+      );
+    }
+    if (!publishPlugins.includes(name)) {
+      throw new Error(
+        `.releaserc.json plugin ${name} is not installed; use ${publishPlugins.join(", ")}`,
+      );
+    }
+  }
+  return { ...config, plugins: [...policy({ depsPatch }), ...plugins] };
+}

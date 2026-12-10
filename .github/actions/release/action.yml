@@ -1,0 +1,129 @@
+name: Release
+description: >-
+  Cut a semantic-release from the caller's .releaserc.json under the shared
+  commit policy. The action owns the commit analyzer and release notes; the
+  caller's config keeps branches, tagFormat, and its publish plugins. check
+  mode needs no credentials: it validates the config and runs the policy
+  against scratch histories.
+inputs:
+  mode:
+    description: release cuts a release; check validates the config.
+    required: false
+    default: release
+  client-id:
+    description: GitHub App client ID that mints the release token.
+    required: false
+    default: ""
+  private-key:
+    description: GitHub App private key that mints the release token.
+    required: false
+    default: ""
+  dry-run:
+    description: true plans the next release without tagging or publishing.
+    required: false
+    default: "false"
+  permission-issues:
+    description: Issues permission for the token, such as write; empty omits it.
+    required: false
+    default: ""
+  permission-pull-requests:
+    description: Pull requests permission for the token, such as write; empty omits it.
+    required: false
+    default: ""
+  deps-patch:
+    description: true makes deps commits cut a patch release with a Dependencies section.
+    required: false
+    default: "false"
+outputs:
+  token:
+    description: Token minted for the current repository; empty in check mode.
+    value: ${{ steps.app.outputs.token }}
+  new_release_published:
+    description: true when a release was planned or cut.
+    value: ${{ steps.release.outputs.new_release_published }}
+  new_release_git_tag:
+    description: Tag of the new release.
+    value: ${{ steps.release.outputs.new_release_git_tag }}
+  new_release_version:
+    description: Version of the new release.
+    value: ${{ steps.release.outputs.new_release_version }}
+runs:
+  using: composite
+  steps:
+    - name: Check inputs
+      id: inputs
+      shell: bash
+      env:
+        MODE: ${{ inputs.mode }}
+        DRY_RUN: ${{ inputs.dry-run }}
+        DEPS_PATCH: ${{ inputs.deps-patch }}
+        HAS_CLIENT_ID: ${{ inputs.client-id != '' }}
+        HAS_PRIVATE_KEY: ${{ inputs.private-key != '' }}
+      run: |
+        set -euo pipefail
+        case "$MODE" in
+          release)
+            if [[ "$HAS_CLIENT_ID" != true || "$HAS_PRIVATE_KEY" != true ]]; then
+              echo "::error::release mode needs client-id and private-key"
+              exit 1
+            fi
+            ;;
+          check) ;;
+          *)
+            echo "::error::mode must be release or check, got $MODE"
+            exit 1
+            ;;
+        esac
+        for flag in "dry-run=$DRY_RUN" "deps-patch=$DEPS_PATCH"; do
+          if [[ "${flag#*=}" != true && "${flag#*=}" != false ]]; then
+            echo "::error::${flag%%=*} must be true or false"
+            exit 1
+          fi
+        done
+        echo "repository=${GITHUB_REPOSITORY#*/}" >>"$GITHUB_OUTPUT"
+
+    - name: Set up Node.js
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      with:
+        node-version: "26.15.0"
+        package-manager-cache: false
+
+    - name: Install locked semantic-release
+      shell: bash
+      run: npm ci --prefix "$GITHUB_ACTION_PATH" --ignore-scripts --no-audit --no-fund
+
+    - name: Check release config
+      if: ${{ inputs.mode == 'check' }}
+      shell: bash
+      env:
+        DEPS_PATCH: ${{ inputs.deps-patch }}
+      run: node "$GITHUB_ACTION_PATH/release.mjs" --check
+
+    - name: Mint a repository token
+      id: app
+      if: ${{ inputs.mode == 'release' }}
+      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      with:
+        client-id: ${{ inputs.client-id }}
+        private-key: ${{ inputs.private-key }}
+        owner: ${{ github.repository_owner }}
+        repositories: ${{ steps.inputs.outputs.repository }}
+        permission-contents: write
+        permission-issues: ${{ inputs.permission-issues }}
+        permission-pull-requests: ${{ inputs.permission-pull-requests }}
+
+    - name: Release
+      id: release
+      if: ${{ inputs.mode == 'release' }}
+      shell: bash
+      env:
+        GITHUB_TOKEN: ${{ steps.app.outputs.token }}
+        DEPS_PATCH: ${{ inputs.deps-patch }}
+        DRY_RUN: ${{ inputs.dry-run }}
+      run: |
+        set -euo pipefail
+        args=()
+        if [[ "$DRY_RUN" == true ]]; then
+          args+=(--dry-run)
+        fi
+        node "$GITHUB_ACTION_PATH/release.mjs" "${args[@]}"
