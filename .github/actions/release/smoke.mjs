@@ -12,6 +12,7 @@ import {
   pluginName,
   publishPlugins,
   releaseBranch,
+  releaseOutputs,
 } from "./policy.mjs";
 
 export async function smoke({ options, depsPatch }) {
@@ -172,6 +173,20 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
       { depsPatch: false, permissions: { issues: "write", pullRequests: "write" } },
     ),
   );
+  const planned = { version: "1.0.0", gitTag: "v1.0.0" };
+  assert.deepEqual(releaseOutputs(planned, { dryRun: false }), {
+    new_release_published: "true",
+    new_release_version: "1.0.0",
+    new_release_git_tag: "v1.0.0",
+  });
+  assert.deepEqual(releaseOutputs(planned, { dryRun: true }), {
+    new_release_published: "false",
+    new_release_version: "1.0.0",
+    new_release_git_tag: "v1.0.0",
+  });
+  assert.deepEqual(releaseOutputs(undefined, { dryRun: true }), {
+    new_release_published: "false",
+  });
   for (const plugin of publishPlugins) {
     await import(plugin);
   }

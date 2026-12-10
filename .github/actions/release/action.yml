@@ -39,13 +39,13 @@ outputs:
     description: Token minted for the current repository; empty in check mode.
     value: ${{ steps.app.outputs.token }}
   new_release_published:
-    description: true when a release was cut, or planned in a dry run.
+    description: true when a release was cut; false in a dry run.
     value: ${{ steps.release.outputs.new_release_published }}
   new_release_git_tag:
-    description: Tag of the new release.
+    description: Tag of the new release, or of the planned release in a dry run.
     value: ${{ steps.release.outputs.new_release_git_tag }}
   new_release_version:
-    description: Version of the new release.
+    description: Version of the new release, or of the planned release in a dry run.
     value: ${{ steps.release.outputs.new_release_version }}
 runs:
   using: composite
