@@ -1,0 +1,71 @@
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import semanticRelease from "semantic-release";
+import { compose, parseFlag, pluginName } from "./policy.mjs";
+import { smoke } from "./smoke.mjs";
+
+const flags = ["--check", "--dry-run", "--no-ci"];
+const args = new Set(process.argv.slice(2));
+const unknown = [...args].filter((arg) => !flags.includes(arg));
+if (unknown.length > 0) {
+  throw new Error(`Unknown arguments: ${unknown.join(" ")}`);
+}
+
+const extensions = ["", ".json", ".yaml", ".yml", ".js", ".ts", ".cjs", ".mjs"];
+const otherSources = [
+  ...[".releaserc", ".config/releaserc"].flatMap((base) =>
+    extensions.map((extension) => `${base}${extension}`),
+  ),
+  ...[".js", ".ts", ".cjs", ".mjs"].map((extension) => `release.config${extension}`),
+].filter((file) => file !== ".releaserc.json" && existsSync(file));
+if (
+  existsSync("package.json") &&
+  Object.hasOwn(JSON.parse(readFileSync("package.json", "utf8")), "release")
+) {
+  otherSources.push("package.json release");
+}
+if (otherSources.length > 0) {
+  throw new Error(
+    `Move semantic-release config from ${otherSources.join(", ")} into .releaserc.json`,
+  );
+}
+
+const depsPatch = parseFlag("DEPS_PATCH", process.env.DEPS_PATCH);
+const config = JSON.parse(readFileSync(".releaserc.json", "utf8"));
+const options = compose(config, {
+  depsPatch,
+  permissions: {
+    issues: process.env.PERMISSION_ISSUES,
+    pullRequests: process.env.PERMISSION_PULL_REQUESTS,
+  },
+});
+
+if (args.has("--check")) {
+  for (const plugin of options.plugins) {
+    await import(pluginName(plugin));
+  }
+  const tags = await smoke({ options, depsPatch });
+  console.log(
+    `release config ok (deps-patch ${depsPatch}): ${tags.join(", ")}`,
+  );
+} else {
+  if (args.has("--dry-run")) options.dryRun = true;
+  if (args.has("--no-ci")) options.ci = false;
+
+  const result = await semanticRelease(options);
+  const next = result ? result.nextRelease : undefined;
+  const outputs = next
+    ? {
+        new_release_published: "true",
+        new_release_version: next.version,
+        new_release_git_tag: next.gitTag,
+      }
+    : { new_release_published: "false" };
+
+  const lines = Object.entries(outputs).map(
+    ([key, value]) => `${key}=${value}`,
+  );
+  console.log(lines.join("\n"));
+  if (process.env.GITHUB_OUTPUT) {
+    appendFileSync(process.env.GITHUB_OUTPUT, `${lines.join("\n")}\n`);
+  }
+}

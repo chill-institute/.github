@@ -1,8 +1,8 @@
 # .github
 
 Organization profile, shared community files, the shared
-[scan action](./.github/actions/scan), and the shared Renovate preset for
-`chill-institute` repositories.
+[scan](./.github/actions/scan) and [release](./.github/actions/release)
+actions, and the shared Renovate preset for `chill-institute` repositories.
 
 ## Renovate preset
 
@@ -25,6 +25,7 @@ mise run verify
 ```
 
 The [verify task](./mise.toml) installs locked dependencies, validates the
-preset and workflows, and runs the scan planner against scripted pull request
-histories. The validator does not resolve preset names or every
-allowed value, so a misspelled preset can still pass.
+preset and workflows, runs the scan planner against scripted pull request
+histories, and runs the release policy against scratch git histories. The
+validator does not resolve preset names or every allowed value, so a
+misspelled preset can still pass.
