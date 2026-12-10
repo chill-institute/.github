@@ -14,8 +14,23 @@ const preset = "conventionalcommits";
 export const pluginName = (plugin) =>
   Array.isArray(plugin) ? plugin[0] : plugin;
 
-export const branchName = (branch) =>
-  typeof branch === "string" ? branch : branch?.name;
+const plainBranch = /^[\w./-]+$/;
+const maintenanceBranch = /^\d+\.(\d+\.)?x$/;
+
+export function releaseBranch(branches) {
+  const names = [branches ?? "main"].flat().flatMap((branch) => {
+    const entry = typeof branch === "string" ? { name: branch } : branch;
+    return entry && !entry.prerelease && !entry.range ? [entry.name] : [];
+  });
+  return (
+    names.find(
+      (name) =>
+        typeof name === "string" &&
+        plainBranch.test(name) &&
+        !maintenanceBranch.test(name),
+    ) ?? "main"
+  );
+}
 
 export function parseFlag(name, value) {
   if (value === undefined || value === "" || value === "false") return false;

@@ -7,19 +7,27 @@ import { pathToFileURL } from "node:url";
 import semanticRelease from "semantic-release";
 import {
   analyzer,
-  branchName,
   compose,
   notesGenerator,
   pluginName,
   publishPlugins,
+  releaseBranch,
 } from "./policy.mjs";
 
 export async function smoke({ options, depsPatch }) {
-  const branch = branchName([options.branches ?? "main"].flat()[0]);
+  const branch = releaseBranch(options.branches);
+  for (const key of Object.keys(process.env)) {
+    if (key.startsWith("GIT_")) delete process.env[key];
+  }
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(
+      ([key]) => !["GITHUB_ACTIONS", "GITHUB_TOKEN", "GH_TOKEN"].includes(key),
+    ),
+  );
   const work = mkdtempSync(join(tmpdir(), "release-smoke-"));
   try {
     const git = (...args) =>
-      execFileSync("git", args, { cwd: work, stdio: "pipe" });
+      execFileSync("git", args, { cwd: work, env, stdio: "pipe" });
     const remote = join(work, "remote.git");
     execFileSync("git", [
       "init",
@@ -27,7 +35,7 @@ export async function smoke({ options, depsPatch }) {
       "--bare",
       `--initial-branch=${branch}`,
       remote,
-    ]);
+    ], { env });
     git("init", "--quiet", `--initial-branch=${branch}`);
     git("remote", "add", "origin", `file://${remote}`);
     const commit = (...messages) => {
@@ -53,16 +61,11 @@ export async function smoke({ options, depsPatch }) {
       git("push", "--quiet", "origin", release.gitTag);
     };
 
-    const env = Object.fromEntries(
-      Object.entries(process.env).filter(
-        ([key]) =>
-          !["GITHUB_ACTIONS", "GITHUB_TOKEN", "GH_TOKEN"].includes(key),
-      ),
-    );
     const plan = async () => {
       const result = await semanticRelease(
         {
           ...options,
+          branches: [branch],
           plugins: options.plugins.filter((plugin) =>
             [analyzer, notesGenerator].includes(pluginName(plugin)),
           ),
@@ -155,7 +158,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   }
   for (const [config, depsPatch] of [
     [{ branches: ["main"], tagFormat: "v${version}" }, false],
-    [{ branches: [{ name: "release" }] }, true],
+    [{ branches: ["1.x", { name: "beta", prerelease: true }, { name: "release" }] }, true],
   ]) {
     const tags = await smoke({ options: compose(config, { depsPatch }), depsPatch });
     console.log(`release smoke ok (deps-patch ${depsPatch}): ${tags.join(", ")}`);
