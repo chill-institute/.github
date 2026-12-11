@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "chill.institute shared Renovate policy: daily, one-day release age (two weeks for OpenTofu providers), rebase only on conflict, patch and minor grouped per manager, majors separate, digest pinning, non-major automerge after every check passes except shared chill-institute/.github actions and OpenTofu providers.",
+  "description": "chill.institute shared Renovate policy: daily, one-day release age (seven days for OpenTofu providers), rebase only on conflict, patch and minor grouped per manager, majors separate, digest pinning, non-major automerge after every check passes except shared chill-institute/.github actions and OpenTofu providers.",
   "extends": [
     "config:recommended",
     "docker:pinDigests",
@@ -106,12 +106,12 @@
       ]
     },
     {
-      "description": "OpenTofu providers wait two weeks, need a release timestamp, update in their own PR, and stay manual",
+      "description": "OpenTofu providers wait seven days, need a release timestamp, update in their own PR, and stay manual",
       "matchDatasources": [
         "terraform-provider"
       ],
       "groupName": "OpenTofu providers",
-      "minimumReleaseAge": "14 days",
+      "minimumReleaseAge": "7 days",
       "minimumReleaseAgeBehaviour": "timestamp-required",
       "automerge": false
     },
