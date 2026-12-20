@@ -5,9 +5,6 @@
 It started in 2018 as an independent project to make searching for content and
 sending it to your put.io account easier. That's still the point.
 
-You need an active put.io membership to use the service.
-[Privacy and help](https://github.com/chill-institute/chill-web/blob/main/docs/about.md)
-
 ## What matters
 
 In order:
