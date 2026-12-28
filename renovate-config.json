@@ -25,7 +25,6 @@
   "minimumReleaseAgeBehaviour": "timestamp-optional",
   "rebaseWhen": "conflicted",
   "internalChecksFilter": "strict",
-  "dependencyDashboard": true,
   "prConcurrentLimit": 10,
   "prHourlyLimit": 0,
   "labels": [
