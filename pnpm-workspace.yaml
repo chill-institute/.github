@@ -4,6 +4,9 @@ allowBuilds:
   protobufjs: false
   re2: true
 minimumReleaseAge: 10080
+overrides:
+  "cacache@20.0.4>glob": "14.0.9"
+  "rimraf@5.0.10>glob": "14.0.9"
 minimumReleaseAgeExclude:
   - "renovate@44.176.1"
   - "@containerbase/base@14.49.0"
