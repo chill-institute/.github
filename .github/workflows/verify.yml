@@ -23,7 +23,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: jdx/mise-action@08ae2a091c038e1e05ec6f5115dc5c69d5a2a6b8 # v5.1.2
+      - uses: jdx/mise-action@a5ec3d509d64a7ab52a24d42140b1d69468bb72d # v5.7.1
         with:
           install: true
 
@@ -32,7 +32,7 @@ jobs:
 
       - name: Scan pushed range
         if: ${{ !cancelled() }}
-        uses: chill-institute/.github/.github/actions/scan@6c359a8798843c034900dd656eb3f75295239587 # v1.1.0
+        uses: chill-institute/.github/.github/actions/scan@51681b0f4ebfcab692e7313b84ba002306b2860c # v1.2.4
 
   release-check:
     runs-on: ubuntu-26.04
