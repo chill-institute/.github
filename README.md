@@ -13,6 +13,10 @@ Extend [`renovate-config.json`](./renovate-config.json) from a repository's
 { "$schema": "https://docs.renovatebot.com/renovate-schema.json", "extends": ["github>chill-institute/.github:renovate-config"] }
 ```
 
+Routine updates and lockfile maintenance open on Sundays from 00:00 to
+05:59 UTC. Security alerts, initial pins, and Node.js and Python patch and
+minor updates can open at any time. Open PRs can still rebase on conflicts.
+
 The schedule, grouping, release-age, automerge, and pinning rules live in
 [renovate-config.json](./renovate-config.json). Annotated version variables
 opt in through the `customManagers` patterns in that file.

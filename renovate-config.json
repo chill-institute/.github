@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "chill.institute shared Renovate policy: daily, one-day release age (seven days for OpenTofu providers), rebase only on conflict, patch and minor grouped per manager, majors separate, digest pinning, non-major automerge after every check passes except shared chill-institute/.github actions and OpenTofu providers.",
+  "description": "Weekly dependency updates with immediate security alerts, runtime fixes and initial pins. Major upgrades, shared actions and OpenTofu providers require review.",
   "extends": [
     "config:recommended",
     "docker:pinDigests",
@@ -9,8 +9,18 @@
   ],
   "timezone": "UTC",
   "schedule": [
-    "* 0-5 * * *"
+    "* 0-5 * * 0"
   ],
+  "lockFileMaintenance": {
+    "enabled": true,
+    "schedule": ["* 0-5 * * 0"]
+  },
+  "osvVulnerabilityAlerts": true,
+  "vulnerabilityAlerts": {
+    "schedule": [],
+    "prCreation": "immediate"
+  },
+  "prCreation": "immediate",
   "minimumReleaseAge": "1 day",
   "minimumReleaseAgeBehaviour": "timestamp-optional",
   "rebaseWhen": "conflicted",
@@ -32,10 +42,13 @@
       "matchUpdateTypes": [
         "patch",
         "minor",
-        "digest",
-        "pin"
+        "digest"
       ],
       "groupName": "{{manager}} patch and minor"
+    },
+    {
+      "matchUpdateTypes": ["pin", "pinDigest"],
+      "groupName": "{{manager}} initial pins"
     },
     {
       "description": "Renovate merges grouped patch, minor, digest, and pin updates itself after every visible check passes; repositories without checks and all majors stay manual",
@@ -93,6 +106,15 @@
         "hashicorp/terraform"
       ],
       "enabled": false
+    },
+    {
+      "description": "Keep runtime fixes separate from routine updates",
+      "matchDepNames": ["node", "python"],
+      "matchUpdateTypes": ["patch", "minor"],
+      "groupName": "{{depName}} toolchain",
+      "schedule": ["at any time"],
+      "minimumReleaseAge": null,
+      "prPriority": 10
     },
     {
       "description": "Pin Actions and images by digest on the initial run without waiting for release age",
