@@ -1,8 +1,8 @@
 # Designing for chill.institute
 
-Search lines up names, sizes and seed counts so people can compare results
-at a glance. Browsing gives artwork more room,
-with titles that remain readable when images are missing.
+The [product priorities](./VISION.md#what-matters) guide each interface.
+Search keeps names, sizes and seed counts in a consistent order. Browsing
+gives artwork more room while keeping titles readable without images.
 
 ## Visual identity
 
@@ -25,14 +25,11 @@ boundaries in both themes.
 ## Feedback and voice
 
 Labels are short and lowercase, like “send to put.io”. Longer headings use
-sentence case. Messages explain what happened and what the person can do next.
+sentence case. Pair each message with a useful action: change the query when
+there are no matches, clear filters when they hide results, or retry a failed
+search without losing the query.
 
-For example, “no matches” and “all results hidden by filters” need different
-next steps. The first invites a different search. The second offers to clear
-filters. A failed search offers a retry without losing the query.
-
-Controls stay in place as content loads. Feedback remains clear with reduced
-motion, without images and with keyboard navigation.
+Controls stay in place as content loads. Feedback remains clear with reduced motion.
 
 See the [web design reference](https://github.com/chill-institute/chill-web/blob/main/DESIGN.md)
 for the app's tokens, components and interaction states.
