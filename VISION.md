@@ -1,8 +1,7 @@
 # chill.institute
 
-[chill.institute](https://chill.institute) is an independent project for
-[put.io](https://put.io) users. Since 2018, the goal has been simple: make it
-easy to find what you want and send it to your account.
+[chill.institute](https://chill.institute) has been an independent project for
+[put.io](https://put.io) users since 2018.
 
 ## What matters
 
@@ -10,7 +9,7 @@ In order:
 
 1. Show relevant results.
 2. Make them easy to compare.
-3. Deliver the chosen result reliably.
+3. Send the chosen result reliably to your put.io account.
 4. Make the whole experience fast and pleasant.
 
 A thousand irrelevant results still add up to a failed search.
@@ -26,6 +25,6 @@ A thousand irrelevant results still add up to a failed search.
 
 ## Where we're going
 
-Better search coverage, more reliable transfers, richer movie and TV discovery,
-and easier self-hosting. The [design guidelines](./DESIGN.md) describe what
-ties the web app, CLI, Stremio and other integrations together.
+We want to cover more sources, improve movie and TV discovery and make
+self-hosting easier. The [design guidelines](./DESIGN.md) apply across the
+web app, CLI, Stremio and other integrations.
