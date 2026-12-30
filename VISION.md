@@ -1,60 +1,31 @@
 # chill.institute
 
-[chill.institute](https://chill.institute) helps [put.io](https://put.io) users find what they need.
-
-It started in 2018 as an independent project to make searching for content and
-sending it to your put.io account easier. That's still the point.
+[chill.institute](https://chill.institute) is an independent project for
+[put.io](https://put.io) users. Since 2018, the goal has been simple: make it
+easy to find what you want and send it to your account.
 
 ## What matters
 
 In order:
 
-1. Help people find what they're looking for.
-2. Make choosing the right result easy.
-3. Get it into their account reliably.
+1. Show relevant results.
+2. Make them easy to compare.
+3. Deliver the chosen result reliably.
 4. Make the whole experience fast and pleasant.
 
-A search that returns a thousand irrelevant results is a failed search.
-A beautiful interface that can't complete a transfer is a broken product.
+A thousand irrelevant results still add up to a failed search.
 
-## Independence
+## Principles
 
-chill.institute is an independent project. We build for put.io users and
-maintain our own software, infrastructure and product direction.
-
-## Open source
-
-We prefer open-source software, open standards and open-weight models.
-We want people to understand how chill.institute works, run it themselves,
-modify it and contribute improvements.
-
-We use commercial services where they make sense. We prefer to keep the
-freedom to replace them.
-
-## Privacy
-
-What people search for, browse and transfer is their business.
-Collect as little information as possible. Keep it for as little time as necessary.
-
-## Sustainability
-
-chill.institute should be inexpensive to run and straightforward to maintain.
-Every dependency, service and feature has an ongoing cost. Consider that cost
-before adding it.
+- **Privacy.** Searches, browsing and transfers are personal. We aim to collect
+  as little data as possible and keep it only as long as necessary.
+- **Openness.** People should be able to understand, run, change and contribute
+  to the software. We favor open source, open standards and open-weight models.
+- **Sustainability.** The project should stay affordable and easy to maintain,
+  with the freedom to switch service providers.
 
 ## Where we're going
 
-- Better search relevance and coverage.
-- More reliable providers and transfers.
-- Better movie and TV discovery.
-- A consistent experience across the web, CLI, Stremio and integrations.
-- Easier self-hosting and contribution.
-
-## What belongs here
-
-When considering a feature, ask:
-
-**Does this make it easier for someone to find what they need and get it
-into their put.io account?**
-
-If the answer is unclear, start there.
+Better search coverage, more reliable transfers, richer movie and TV discovery,
+and easier self-hosting. The [design guidelines](./DESIGN.md) describe what
+ties the web app, CLI, Stremio and other integrations together.
