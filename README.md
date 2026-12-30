@@ -4,6 +4,9 @@ Organization profile, shared community files, the shared
 [scan](./.github/actions/scan) and [release](./.github/actions/release)
 actions, and the shared Renovate preset for `chill-institute` repositories.
 
+Read the [product vision](./VISION.md) for priorities and the
+[design guidelines](./DESIGN.md) for how chill.institute looks, feels and sounds.
+
 ## Renovate preset
 
 Extend [`renovate-config.json`](./renovate-config.json) from a repository's
